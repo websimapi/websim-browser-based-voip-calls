@@ -15,3 +15,5 @@ npm install ws express cors
 
 echo "Dependencies installed successfully!"
 echo "Run the server with: node server.js"
+echo ""
+echo "Example: node server.js"
