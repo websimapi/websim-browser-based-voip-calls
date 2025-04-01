@@ -6,6 +6,8 @@ class VoipApp {
         this.peerConnection = null;
         this.speechSynthesis = window.speechSynthesis;
         this.speechRecognition = null;
+        this.socket = null;
+        this.isConnectedToServer = false;
         
         // Browser compatibility check for WebRTC and Speech APIs
         this.checkCompatibility();
@@ -15,6 +17,9 @@ class VoipApp {
         
         // Setup event listeners
         this.setupEventListeners();
+        
+        // Try to connect to local bridge server
+        this.connectToServer();
     }
     
     checkCompatibility() {
@@ -54,6 +59,55 @@ class VoipApp {
         this.speakBtn.addEventListener('click', () => this.speakResponse());
     }
     
+    connectToServer() {
+        const serverUrl = 'ws://localhost:3000';
+        this.updateStatus("Connecting to VOIP bridge...");
+        
+        try {
+            this.socket = new WebSocket(serverUrl);
+            
+            this.socket.onopen = () => {
+                this.isConnectedToServer = true;
+                this.updateStatus("Connected to VOIP bridge", "success");
+                console.log("Connected to local VOIP bridge server");
+            };
+            
+            this.socket.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                console.log("Received from server:", data);
+                
+                switch(data.type) {
+                    case 'status':
+                        this.updateStatus(data.message);
+                        break;
+                    case 'connected':
+                        this.updateStatus(data.message, "success");
+                        break;
+                    case 'audio':
+                        this.addToAudioDisplay(data.text, 'incoming');
+                        break;
+                }
+            };
+            
+            this.socket.onclose = () => {
+                this.isConnectedToServer = false;
+                this.updateStatus("Disconnected from VOIP bridge", "error");
+                console.log("Disconnected from server");
+                
+                // Try to reconnect after a short delay
+                setTimeout(() => this.connectToServer(), 5000);
+            };
+            
+            this.socket.onerror = (error) => {
+                console.error("WebSocket error:", error);
+                this.updateStatus("Error connecting to VOIP bridge. Make sure the bridge server is running.", "error");
+            };
+        } catch (error) {
+            console.error("Failed to connect to server:", error);
+            this.updateStatus("Failed to connect to VOIP bridge", "error");
+        }
+    }
+    
     async startCall() {
         const phoneNumber = this.phoneNumberInput.value.trim();
         
@@ -74,19 +128,22 @@ class VoipApp {
             // Set up audio level visualization
             this.setupAudioVisualization(this.localStream);
             
-            // Create a simulated connection (in a real app, this would connect to a VOIP service)
-            this.createPeerConnection();
-            
             // Update UI state
             this.callBtn.disabled = true;
             this.hangupBtn.disabled = false;
             this.speakBtn.disabled = false;
             
-            this.updateStatus("Call connected to " + phoneNumber);
-            
-            // In a real implementation, this would initiate a connection to a VOIP service
-            // For demo purposes, we'll just simulate a call
-            this.simulateCall();
+            if (this.isConnectedToServer && this.socket.readyState === WebSocket.OPEN) {
+                // Send call request to server
+                this.socket.send(JSON.stringify({
+                    type: 'call',
+                    phoneNumber: phoneNumber
+                }));
+            } else {
+                // Fallback to simulated call
+                this.updateStatus("Using simulated call (server not connected)");
+                this.simulateCall();
+            }
             
         } catch (error) {
             this.showError("Error accessing microphone: " + error.message);
@@ -126,6 +183,13 @@ class VoipApp {
             this.peerConnection = null;
         }
         
+        // Send hangup to server
+        if (this.isConnectedToServer && this.socket.readyState === WebSocket.OPEN) {
+            this.socket.send(JSON.stringify({
+                type: 'hangup'
+            }));
+        }
+        
         // Reset UI
         this.callBtn.disabled = false;
         this.hangupBtn.disabled = true;
@@ -153,6 +217,17 @@ class VoipApp {
         };
         
         this.speechSynthesis.speak(utterance);
+        
+        // Send to server
+        if (this.isConnectedToServer && this.socket.readyState === WebSocket.OPEN) {
+            this.socket.send(JSON.stringify({
+                type: 'speak',
+                text: text
+            }));
+        }
+        
+        // Clear input field
+        this.responseText.value = '';
     }
     
     setupAudioVisualization(stream) {
@@ -225,4 +300,3 @@ class VoipApp {
 document.addEventListener('DOMContentLoaded', () => {
     const app = new VoipApp();
 });
-
