@@ -51,12 +51,14 @@ class VoipApp {
         this.speakBtn = document.getElementById('speakBtn');
         this.audioDisplay = document.getElementById('audioDisplay');
         this.inputLevel = document.getElementById('inputLevel');
+        this.downloadBtn = document.getElementById('downloadBtn');
     }
     
     setupEventListeners() {
         this.callBtn.addEventListener('click', () => this.startCall());
         this.hangupBtn.addEventListener('click', () => this.endCall());
         this.speakBtn.addEventListener('click', () => this.speakResponse());
+        this.downloadBtn.addEventListener('click', () => this.downloadScripts());
     }
     
     connectToServer() {
@@ -293,6 +295,33 @@ class VoipApp {
     showError(message) {
         this.updateStatus(message, 'error');
         alert(message);
+    }
+    
+    downloadScripts() {
+        // Create a zip file with all necessary scripts
+        this.downloadFile('server.js');
+        this.downloadFile('install.bat');
+        this.downloadFile('install.sh');
+    }
+    
+    downloadFile(filename) {
+        fetch(filename)
+            .then(response => response.blob())
+            .then(blob => {
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+            })
+            .catch(error => {
+                console.error(`Error downloading ${filename}:`, error);
+                this.showError(`Failed to download ${filename}`);
+            });
     }
 }
 

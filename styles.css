@@ -90,6 +90,25 @@ h1 {
     background-color: #d32f2f;
 }
 
+.download-btn {
+    background-color: #ff9800;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.3s ease;
+    margin-top: 15px;
+}
+
+.download-btn:hover {
+    background-color: #f57c00;
+}
+
 .status-container {
     background-color: #e8f5e9;
     padding: 15px;
@@ -211,4 +230,3 @@ h1 {
         gap: 10px;
     }
 }
-
