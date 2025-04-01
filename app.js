@@ -8,6 +8,7 @@ class VoipApp {
         this.speechRecognition = null;
         this.socket = null;
         this.isConnectedToServer = false;
+        this.apiInfo = null;
         
         // Browser compatibility check for WebRTC and Speech APIs
         this.checkCompatibility();
@@ -72,6 +73,11 @@ class VoipApp {
                 this.isConnectedToServer = true;
                 this.updateStatus("Connected to VOIP bridge", "success");
                 console.log("Connected to local VOIP bridge server");
+                
+                // Request API info from server
+                this.socket.send(JSON.stringify({
+                    type: 'getApiInfo'
+                }));
             };
             
             this.socket.onmessage = (event) => {
@@ -87,6 +93,10 @@ class VoipApp {
                         break;
                     case 'audio':
                         this.addToAudioDisplay(data.text, 'incoming');
+                        break;
+                    case 'apiInfo':
+                        this.apiInfo = data.info;
+                        console.log("VOIP API configured with provider:", this.apiInfo.provider);
                         break;
                 }
             };
@@ -118,6 +128,13 @@ class VoipApp {
             return;
         }
         
+        // Check if server has API configuration
+        if (this.isConnectedToServer && !this.apiInfo) {
+            this.updateStatus("Waiting for API configuration from server...", "warning");
+            setTimeout(() => this.startCall(), 1000);
+            return;
+        }
+        
         try {
             this.updateStatus("Requesting microphone access...");
             
@@ -141,6 +158,10 @@ class VoipApp {
                     type: 'call',
                     phoneNumber: phoneNumber
                 }));
+                
+                if (this.apiInfo) {
+                    this.updateStatus(`Calling with ${this.apiInfo.provider} API...`);
+                }
             } else {
                 // Fallback to simulated call
                 this.updateStatus("Using simulated call (server not connected)");
